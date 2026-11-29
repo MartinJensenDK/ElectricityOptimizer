@@ -101,3 +101,17 @@ def test_forecast_limit_applies_to_schedule_target_too():
     cfg = _cfg(_week(d4={"ready_by": "08:00", "target_soc": 100}), grid_charge_max_forecast_kwh=10)
     plan = plan_battery(FRIDAY + timedelta(hours=1), _slots(prices), soc=50, cfg=cfg, forecast={FRIDAY.date(): 30.0})
     assert not any(p["mode"] == "charge" for p in plan["plan"])
+
+
+def test_target_soc_wobble_does_not_restart_grid_charging():
+    # SoC wobbling 89 ↔ 90 % around a 90 % target must not start and stop the grid charge every minute
+    prices = [1.0] * 24  # flat -> only the target rule charges
+    cfg = _cfg(_week(d4={"target_soc": 90, "ready_by": "16:00"}), hold_cheap=False)
+    now = FRIDAY + timedelta(hours=15, minutes=27)
+    # not charging: 89 % is within the margin, so no new start
+    assert plan_battery(now, _slots(prices), soc=89, cfg=cfg)["auto_mode"] == "normal"
+    # well below the target it still starts
+    assert plan_battery(now, _slots(prices), soc=87, cfg=cfg)["auto_mode"] == "charge"
+    # a running charge continues up to the target itself
+    assert plan_battery(now, _slots(prices), soc=89, cfg=cfg, continue_now=True)["auto_mode"] == "charge"
+    assert plan_battery(now, _slots(prices), soc=90, cfg=cfg, continue_now=True)["auto_mode"] == "normal"

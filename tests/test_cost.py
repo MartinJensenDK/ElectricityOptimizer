@@ -15,7 +15,7 @@ BAT = {**BATTERY_DEFAULTS, "soc_entity": "sensor.soc", "capacity_kwh": 10.0}
 CAR = {**CAR_DEFAULTS, "id": "c1", "name": "Bil", "capacity_kwh": 60.0, "max_amps": 16, "phases": 3}
 
 
-def _ctx(minute, *, price=2.0, soc=None, battery_w=None, grid_w=None, solar_value=0.0):
+def _ctx(minute, *, price=2.0, soc=None, battery_w=None, grid_w=None, solar_value=0.0, solar_w=None):
     now = T0 + timedelta(minutes=minute)
     return SimpleNamespace(
         now=now,
@@ -24,6 +24,7 @@ def _ctx(minute, *, price=2.0, soc=None, battery_w=None, grid_w=None, solar_valu
         battery_soc=soc,
         battery_w=battery_w,
         grid_w=grid_w,
+        solar_w=solar_w,
     )
 
 
@@ -294,3 +295,20 @@ def test_sell_price_settings_are_normalised():
     rules = normalize_rules({"export_price_fixed": "0,62", "export_price_entity": " sensor.salg "})
     assert rules["export_price_fixed"] == 0.62 and rules["export_price_entity"] == "sensor.salg"
     assert normalize_rules({"export_price_fixed": ""})["export_price_fixed"] is None
+
+
+def test_no_solar_share_without_solar_production():
+    # the grid sensor reads 0 W a few seconds before the battery sensor catches up: with no sun that is still grid
+    t = CostTracker()
+    _run(t, [{"soc": 50}, {"soc": 50}, {"soc": 60}], battery_w=4700, grid_w=0, solar_w=0.0, price=2.0)
+    snap = t.snapshot("battery")
+    assert snap["avg"] == 2.0
+    assert snap["solar_share"] == 0.0
+
+
+def test_solar_share_is_capped_by_production():
+    t = CostTracker()
+    _run(t, [{"soc": 50}, {"soc": 50}, {"soc": 60}], battery_w=4000, grid_w=0, solar_w=1000.0, price=2.0)
+    snap = t.snapshot("battery")
+    assert snap["solar_share"] == 0.25
+    assert snap["avg"] == 1.5

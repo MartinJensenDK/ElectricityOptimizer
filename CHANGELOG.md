@@ -2,6 +2,11 @@
 
 Alle ændringer i Electricity Optimizer. Afsnittet for en version bruges som release notes på GitHub og vises i HACS, når du opdaterer.
 
+## 0.61.1
+
+- Rettet: husbatteriets andel fra sol kunne blive alt for høj (og gennemsnitsprisen for lav). Inverterens net- og batterisensor opdateres ikke samtidig, så elnettet kunne i et par sekunder vise 0 W, mens batteriet allerede ladede fra nettet – den energi blev regnet som sol. Nu kan solandelen højst være det, solcellerne producerer i øjeblikket. Det gælder også elbiler. Det allerede gemte tal retter sig, når batteriet næste gang når 10 %, eller når du nulstiller prisen.
+- Rettet: netopladning af husbatteriet kunne starte og stoppe hvert minut, når SoC svingede mellem fx 89 og 90 % omkring mål-SoC eller maks. SoC. En stoppet netopladning starter nu først igen, når SoC er 2 % under grænsen; en igangværende opladning fortsætter helt op til grænsen.
+
 ## 0.61.0
 
 - Historik-siden: hver elbil-kommando gemmer nu tallene bag beslutningen sammen med årsagen, fx "Prisen er under prisgrænsen – pris nu 2,50 kr er ikke over bilens prisgrænse 2,50 kr · SoC 59 % → mål 70 % · ladestrøm 16 A". For sol-opladning står overskud, solproduktion og husbatteri; for et stop fx tilsluttet-sensorens værdi. Klik på en linje for at se årsagen punkt for punkt.

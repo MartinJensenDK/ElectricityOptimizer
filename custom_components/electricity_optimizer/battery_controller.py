@@ -23,6 +23,9 @@ from .storage import BatteryStore
 _LOGGER = logging.getLogger(__name__)
 
 
+RESTART_MARGIN_SOC = 2.0  # % below the target / max SoC before a stopped grid charge starts again
+
+
 def _day_entry(cfg: dict[str, Any], when: datetime) -> dict[str, Any]:
     schedule = cfg.get("schedule") or []
     if len(schedule) == 7:
@@ -78,6 +81,9 @@ def plan_battery(
     candidates = [s for s in slots if s.end > now]
     if not candidates:
         return None
+    # a SoC that wobbles by 1 % around the target must not start and stop grid charging every minute:
+    # a charge that is not running starts only when the SoC is RESTART_MARGIN_SOC below the limit
+    margin = 0.0 if continue_now else RESTART_MARGIN_SOC
     thr = cfg["spread_threshold"]
     eff = cfg["efficiency"]
     forecast = forecast or {}
@@ -119,7 +125,7 @@ def plan_battery(
             modes[s.start] = "hold"
 
     charge_hours = 0.0
-    if soc < cfg["max_soc"]:
+    if soc < cfg["max_soc"] - margin:
         room_kwh = (cfg["max_soc"] - soc) / 100 * cfg["capacity_kwh"]
         charge_hours = room_kwh / cfg["max_charge_kw"]
         slot_hours = candidates[0].hours or 1.0
@@ -160,7 +166,7 @@ def plan_battery(
         while cursor < deadline:
             extra.append(Slot(cursor, cursor + duration, estimate, estimated=True))
             cursor += duration
-    if deadline is not None and target is not None and soc < target:
+    if deadline is not None and target is not None and soc < target - margin:
         need_kwh = (target - soc) / 100 * cfg["capacity_kwh"]
         target_hours = need_kwh / cfg["max_charge_kw"]
         before = [s for s in candidates if s.start < deadline]

@@ -291,12 +291,20 @@ class CostTracker:
         if ctx.grid_w is not None and load_w > 0:
             grid_share = max(0.0, min(1.0, ctx.grid_w / load_w))
         battery_avg = self.average("battery")
+        # the sun can cover at most what the panels produce right now. The grid and battery sensors are
+        # not read at the same instant, so for a few seconds the grid can read 0 W while the battery is
+        # already charging from it: without this cap that energy would be booked as solar.
+        solar_w = getattr(ctx, "solar_w", None)
+        solar_cap = None if solar_w is None or load_w <= 0 else max(0.0, min(1.0, solar_w / load_w))
 
         def unit_price(share: float, from_battery: float = 0.0) -> tuple[float, float] | None:
             """(price per kWh, solar share) for a mix of grid, house battery and sun."""
             if price is None:
                 return None
             solar = max(0.0, 1.0 - share - from_battery)
+            if solar_cap is not None and solar > solar_cap:
+                share += solar - solar_cap
+                solar = solar_cap
             battery_price = battery_avg if battery_avg is not None else solar_value
             return share * price + from_battery * battery_price + solar * solar_value, solar
 
