@@ -2,6 +2,12 @@
 
 Alle ændringer i Electricity Optimizer. Afsnittet for en version bruges som release notes på GitHub og vises i HACS, når du opdaterer.
 
+## 0.63.0
+
+- "Energi i dag" på forsiden viser nu kun i dag, og kortet er gjort tilsvarende smallere. Timerne står stadig under de samme timer som i elprisgrafen ovenfor.
+- Elprisgrafen: forklaringen "I morgen (nedtonet)" er fjernet, så morgendagens priser altid vises og ikke kan skjules.
+- Elprisgrafen: bjælken "Afladning: Husbatteri" (målt afladning) er erstattet af "Afladeplan: Husbatteri". Når "Hold batteriet i billige timer" er slået til på Hus batteri-siden, viser en blå bjælke i bunden af søjlerne de timer, hvor planen lader batteriet aflade – altså timer, der hverken er på hold eller bruges til netopladning. Bjælken har fået en tydeligere blå farve med lys kant.
+
 ## 0.62.0
 
 - Elprisgrafen på forsiden viser nu, hvornår husbatteriet har afladet i dag: en turkis bjælke i bunden af søjlerne, på samme måde som ladeplanen. Det er den målte afladning fra batteriets effekt-sensor (mindst 100 W i gennemsnit over 5 minutter); hold musen over bjælken for tidsrum og kWh. Kan skjules med "Afladning: Husbatteri" i forklaringen.
