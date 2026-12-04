@@ -2,6 +2,10 @@
 
 Alle ændringer i Electricity Optimizer. Afsnittet for en version bruges som release notes på GitHub og vises i HACS, når du opdaterer.
 
+## 0.64.1
+
+- "Energi i dag": søjlerne er gjort bredere, med mindre luft imellem.
+
 ## 0.64.0
 
 - "Energi i dag" på forsiden vises nu som søjler ligesom elprisgrafen: for hver time står solceller, forbrug, elnet og batteri side om side med gennemsnitseffekten i timen (det samme som kWh i timen). Salg til nettet og afladning går nedad fra nullinjen. Hold musen over en time for at se alle tal.

@@ -5,7 +5,7 @@
  * EV charging and house battery settings.
  */
 
-const PANEL_JS_VERSION = "0.64.0";
+const PANEL_JS_VERSION = "0.64.1";
 
 // 24-hour time text field (native <input type=time> follows the browser locale and may show AM/PM).
 const timeInput = (attrs, value) =>
@@ -2093,8 +2093,8 @@ class ElectricityOptimizerPanel extends HTMLElement {
     // grouped bars: every shown series side by side in its slot, up from 0 or down from 0
     const bw = innerW / points.length;
     // a little air between the bars of a slot, and more between the slots
-    const gw = Math.max(1, bw * 0.82), each = gw / Math.max(1, shown.length);
-    const gap = Math.min(2, each * 0.3);
+    const gw = Math.max(1, bw * 0.92), each = gw / Math.max(1, shown.length);
+    const gap = Math.min(1, each * 0.14);
     const paths = shown
       .map((se, k) =>
         agg[se.key]
