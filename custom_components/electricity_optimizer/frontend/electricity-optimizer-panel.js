@@ -5,7 +5,7 @@
  * EV charging and house battery settings.
  */
 
-const PANEL_JS_VERSION = "0.63.0";
+const PANEL_JS_VERSION = "0.64.0";
 
 // 24-hour time text field (native <input type=time> follows the browser locale and may show AM/PM).
 const timeInput = (attrs, value) =>
@@ -225,7 +225,7 @@ const STYLE = `
   .legend [data-legend] { cursor: pointer; user-select: none; border-radius: 4px; padding: 1px 4px; margin: -1px -4px; transition: opacity 0.12s; }
   .legend [data-legend]:hover, .legend [data-legend]:focus-visible { background: var(--secondary-background-color); color: var(--primary-text-color); outline: none; }
   .legend [data-legend].off { opacity: 0.45; text-decoration: line-through; }
-  .legend .l-line::before { background: var(--c); height: 3px; vertical-align: 3px; border-radius: 2px; }
+  .legend .l-line::before { background: var(--c); }
   .legend .l-mean::before { background: none; border-top: 1px dashed var(--secondary-text-color); height: 0; vertical-align: 4px; border-radius: 0; }
   .legend .l-note { margin-left: auto; }
   /* chart with its legend as a list on the right; both front page charts use the same legend width, so their hours line up */
@@ -242,8 +242,7 @@ const STYLE = `
     .chart-row > .legend { width: auto; flex-direction: row; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; padding-top: 0; }
   }
   .legend .l-note::before { display: none; }
-  .e-line { fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
-  .e-area { opacity: 0.18; pointer-events: none; }
+  .e-bar { pointer-events: none; }
   .e-hit { fill: transparent; }
   .e-hit:hover { fill: var(--secondary-text-color); fill-opacity: 0.12; }
   .form-section { font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; color: var(--secondary-text-color); margin: 16px 0 6px; display: flex; align-items: center; }
@@ -2030,7 +2029,7 @@ class ElectricityOptimizerPanel extends HTMLElement {
     return `
       <div class="card energy-card" style="--r:${(K._energyW(this._chartFullW(size), d) / this._chartFullW(size)).toFixed(4)}">
         <h2><ha-icon icon="mdi:chart-line"></ha-icon>Energi i dag${I(
-          "Solcelleproduktion, forbrug, elnet og husbatteri i dag som gennemsnit pr. 5 minutter, fra sensorernes historik i Home Assistant. Elnet over nul = køb, under nul = salg. Batteri over nul = lader, under nul = aflader. Grafen viser kun i dag, og timerne står under de samme timer som i elprisgrafen ovenfor. Klik på en forklaring for at skjule eller vise kurven."
+          "Solcelleproduktion, forbrug, elnet og husbatteri i dag som søjler: gennemsnitseffekten i hver time (det samme som kWh i timen), fra sensorernes historik i Home Assistant. Elnet over nul = køb, under nul = salg. Batteri over nul = lader, under nul = aflader. Grafen viser kun i dag, og timerne står under de samme timer som i elprisgrafen ovenfor. Klik på en forklaring for at skjule eller vise søjlerne."
         )}</h2>
         <div class="chart-row">
         ${chart}
@@ -2054,8 +2053,21 @@ class ElectricityOptimizerPanel extends HTMLElement {
     const xOf = (t) => padL + Math.min(innerW, Math.max(0, ((t - t0) / (tEnd - t0)) * innerW));
     const hidden = this._hiddenSeries();
     const shown = K.ENERGY_SERIES.filter((se) => eh.series[se.key] && !hidden.has(`e:${se.key}`));
+    // one value per price slot (an hour or a quarter): the average power in it, which for an hour is also the kWh
+    const perSlot = Math.max(1, Math.round(slotMs / eh.step));
+    const slotAvg = (key, si) => {
+      const from = Math.round((t0 + si * slotMs - eh.t0) / eh.step);
+      let sum = 0, n = 0;
+      for (let i = Math.max(0, from); i < from + perSlot && i < eh.n; i++) {
+        const v = eh.series[key][i];
+        if (v !== null) { sum += v; n++; }
+      }
+      return n ? sum / n : null;
+    };
+    const agg = {};
+    for (const se of K.ENERGY_SERIES) if (eh.series[se.key]) agg[se.key] = points.map((_, si) => slotAvg(se.key, si));
     let lo = 0, hi = 0;
-    for (const se of shown) for (const v of eh.series[se.key]) if (v !== null) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    for (const se of shown) for (const v of agg[se.key]) if (v !== null) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
     if (hi - lo < 0.5) hi = lo + 0.5;
     const span = hi - lo;
     // the curves fill the height: the axis is the data's range plus a little air, ticks at a round step inside it
@@ -2066,7 +2078,7 @@ class ElectricityOptimizerPanel extends HTMLElement {
     const grid = [];
     for (let v = Math.ceil(lo / stepKw) * stepKw; v <= hi + 1e-9; v += stepKw) {
       grid.push(`<line class="axis" x1="${padL}" x2="${W - padR}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" opacity="${Math.abs(v) < 1e-9 ? 1 : 0.5}"/>`);
-      grid.push(`<text class="tick" x="${padL - 6}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end">${fmtNum(v, stepKw < 1 ? 1 : 0)}</text>`);
+      grid.push(`<text class="tick" x="${padL - 6}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end">${fmtNum(Math.abs(v) < 1e-9 ? 0 : v, stepKw < 1 ? 1 : 0)}</text>`);
     }
     grid.push(`<text class="tick" x="2" y="${(padT + 8).toFixed(1)}">kW</text>`);
     // hour ticks under the same hours as the price chart
@@ -2078,36 +2090,35 @@ class ElectricityOptimizerPanel extends HTMLElement {
       if (hr % every === 0) ticks.push(`<text class="tick hour" x="${xOf(t + 1800000).toFixed(1)}" y="${H - 7}" text-anchor="middle">${pad2(hr)}</text>`);
       if (hr === 0 && t > t0) ticks.push(`<line class="axis" x1="${xOf(t)}" x2="${xOf(t)}" y1="${padT}" y2="${padT + innerH}" stroke-dasharray="2 2"/>`);
     }
-    const mid = (i) => eh.t0 + (i + 0.5) * eh.step;
+    // grouped bars: every shown series side by side in its slot, up from 0 or down from 0
+    const bw = innerW / points.length;
+    // a little air between the bars of a slot, and more between the slots
+    const gw = Math.max(1, bw * 0.82), each = gw / Math.max(1, shown.length);
+    const gap = Math.min(2, each * 0.3);
     const paths = shown
-      .map((se) => {
-        const vals = eh.series[se.key];
-        let dLine = "", dArea = "", run = [];
-        const flush = () => {
-          if (run.length) {
-            dLine += run.map(([x, yy], k) => `${k ? "L" : "M"}${x.toFixed(1)} ${yy.toFixed(1)}`).join("");
-            if (se.area) dArea += `M${run[0][0].toFixed(1)} ${y(0).toFixed(1)}` + run.map(([x, yy]) => `L${x.toFixed(1)} ${yy.toFixed(1)}`).join("") + `L${run[run.length - 1][0].toFixed(1)} ${y(0).toFixed(1)}Z`;
-          }
-          run = [];
-        };
-        vals.forEach((v, i) => (v === null ? flush() : run.push([xOf(mid(i)), y(v)])));
-        flush();
-        return `${se.area ? `<path class="e-area" d="${dArea}" style="fill:${se.color}"/>` : ""}<path class="e-line" d="${dLine}" style="stroke:${se.color}"/>`;
-      })
+      .map((se, k) =>
+        agg[se.key]
+          .map((v, si) => {
+            if (v === null || Math.abs(v) < 0.005) return "";
+            const x = padL + si * bw + (bw - gw) / 2 + k * each + gap / 2;
+            const top = Math.min(y(v), y(0)), h = Math.max(1, Math.abs(y(v) - y(0)));
+            return `<rect class="e-bar" x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${Math.max(0.8, each - gap).toFixed(1)}" height="${h.toFixed(1)}" rx="0.8" style="fill:${se.color}"/>`;
+          })
+          .join("")
+      )
       .join("");
-    // invisible columns carry the tooltip with every value at that time
+    // invisible columns carry the tooltip with every value in that slot
     const word = { grid: (v) => (v >= 0 ? `køb ${fmtNum(v, 2)}` : `salg ${fmtNum(-v, 2)}`), battery: (v) => (v >= 0 ? `lader ${fmtNum(v, 2)}` : `aflader ${fmtNum(-v, 2)}`) };
-    const colW = Math.max(1, xOf(eh.t0 + eh.step) - xOf(eh.t0));
     const hover = [];
-    for (let i = 0; i < eh.n; i++) {
-      const lines = K.ENERGY_SERIES.filter((se) => eh.series[se.key] && eh.series[se.key][i] !== null).map((se) => {
-        const v = eh.series[se.key][i];
+    points.forEach((p, si) => {
+      const lines = K.ENERGY_SERIES.filter((se) => agg[se.key] && agg[se.key][si] !== null).map((se) => {
+        const v = agg[se.key][si];
         return `${se.name}: ${word[se.key] ? word[se.key](v) : fmtNum(v, 2)} kW`;
       });
-      if (!lines.length) continue;
-      const a = new Date(eh.t0 + i * eh.step), z = new Date(eh.t0 + (i + 1) * eh.step);
-      hover.push(`<rect class="e-hit" x="${xOf(a.getTime()).toFixed(1)}" y="${padT}" width="${colW.toFixed(1)}" height="${innerH}" data-tip="${esc(`${fmtTime(a)} – ${fmtTime(z)}\n${lines.join("\n")}`)}" data-tip-follow></rect>`);
-    }
+      if (!lines.length) return;
+      const a = p.time, z = new Date(p.time.getTime() + slotMs);
+      hover.push(`<rect class="e-hit" x="${(padL + si * bw).toFixed(1)}" y="${padT}" width="${bw.toFixed(1)}" height="${innerH}" data-tip="${esc(`${fmtTime(a)} – ${fmtTime(z)}\n${lines.join("\n")}`)}" data-tip-follow></rect>`);
+    });
     const nowT = Date.now();
     const nowMark = nowT >= t0 && nowT <= tEnd ? `<line class="now-mark" x1="${xOf(nowT).toFixed(1)}" x2="${xOf(nowT).toFixed(1)}" y1="${padT}" y2="${padT + innerH}"/>` : "";
     return `<svg class="chart energy" preserveAspectRatio="xMinYMid meet" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
