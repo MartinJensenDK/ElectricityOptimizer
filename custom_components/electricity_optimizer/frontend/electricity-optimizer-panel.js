@@ -5,7 +5,7 @@
  * EV charging and house battery settings.
  */
 
-const PANEL_JS_VERSION = "0.61.1";
+const PANEL_JS_VERSION = "0.62.0";
 
 // 24-hour time text field (native <input type=time> follows the browser locale and may show AM/PM).
 const timeInput = (attrs, value) =>
@@ -229,6 +229,16 @@ const STYLE = `
   .legend .l-line::before { background: var(--c); height: 3px; vertical-align: 3px; border-radius: 2px; }
   .legend .l-mean::before { background: none; border-top: 1px dashed var(--secondary-text-color); height: 0; vertical-align: 4px; border-radius: 0; }
   .legend .l-note { margin-left: auto; }
+  /* chart with its legend as a list on the right; both front page charts use the same legend width, so their hours line up */
+  .chart-row { display: flex; gap: 12px; align-items: stretch; min-width: 0; }
+  .chart-row > .chart-wrap, .chart-row > .empty { flex: 1; min-width: 0; }
+  .chart-row > .legend { flex: none; width: 168px; flex-direction: column; flex-wrap: nowrap; gap: 5px; margin-top: 0; padding: 4px 4px 0; overflow: hidden auto; }
+  .chart-row > .legend [data-legend] { margin: 0 -4px; }
+  .chart-row > .legend .l-note { margin-left: 0; font-size: 11px; opacity: 0.8; }
+  @media (max-width: 700px) {
+    .chart-row { flex-direction: column; gap: 0; }
+    .chart-row > .legend { width: auto; flex-direction: row; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; padding-top: 0; }
+  }
   .legend .l-note::before { display: none; }
   .e-line { fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
   .e-area { opacity: 0.18; pointer-events: none; }
@@ -476,10 +486,11 @@ const STYLE = `
   .home-box .gauges .card.kpi .label { font-size: 12px; }
   .home-left { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; }
   .home-left > .card { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .home-left > .card .chart-row { flex: 1; min-height: 0; }
   .home-left > .card .chart-wrap { flex: 1; min-height: 0; overflow: hidden; }
   .home-left > .card svg.chart { width: 100%; height: 100%; }
   .home-left > .card { padding: 10px 14px 8px; }
-  .home-left > .card .legend { margin-top: 2px; row-gap: 4px; }
+  .home-left > .card .legend { margin-top: 0; gap: 3px; }
   .home-left > .card h2 { margin-bottom: 2px; padding-bottom: 4px; }
   .home-left .grid .card { padding: 10px 14px; }
   .home-left .grid .card h2 { padding-bottom: 4px; }
@@ -1046,9 +1057,9 @@ class ElectricityOptimizerPanel extends HTMLElement {
     const sizeE = fit ? { W: K.HOME_CHART.W, H: hs.e || K.HOME_CHART_H } : null;
     const sizeP = fit ? { W: K.HOME_CHART.W, H: hs.p || K.HOME_CHART_H } : null;
     const lower = `
-      ${this._renderEnergyCard(d, sizeE, fit)}
       <div class="card price-card">
-        <h2><ha-icon icon="mdi:chart-bar"></ha-icon>Elpris ${d.tomorrowValid ? "i dag og i morgen" : "i dag"}${I("Elprisen fra EnergiDataService. Farver efter dagens fordeling: billigste tredjedel grøn, dyreste tredjedel rød. Aksen starter ikke ved 0, men følger dagens laveste og højeste pris, så udsvingene ses tydeligt. Klik på en forklaring under grafen for at skjule eller vise den. Lodret streg = nu med prisen i toppen, stiplet linje = dagens gennemsnit, farvet felt med lodrette kanter = ladeperiode fra start til forventet slut, i bilens farve eller lilla for husbatteriet (ved solopladning flytter slutningen sig med solproduktion og husforbrug), farvede bjælker i bunden = elbilernes og husbatteriets planlagte ladetimer fra nettet (også når Smart opladning/styring er slået fra). Morgendagens priser kommer ca. kl. 13.")}</h2>
+        <h2><ha-icon icon="mdi:chart-bar"></ha-icon>Elpris ${d.tomorrowValid ? "i dag og i morgen" : "i dag"}${I("Elprisen fra EnergiDataService. Farver efter dagens fordeling: billigste tredjedel grøn, dyreste tredjedel rød. Aksen starter ikke ved 0, men følger dagens laveste og højeste pris, så udsvingene ses tydeligt. Klik på en forklaring til højre for grafen for at skjule eller vise den. Lodret streg = nu med prisen i toppen, stiplet linje = dagens gennemsnit, farvet felt med lodrette kanter = ladeperiode fra start til forventet slut, i bilens farve eller lilla for husbatteriet (ved solopladning flytter slutningen sig med solproduktion og husforbrug), farvede bjælker i bunden = elbilernes og husbatteriets planlagte ladetimer fra nettet (også når Smart opladning/styring er slået fra), og de tidsrum i dag, hvor husbatteriet faktisk har afladet (målt, mindst 100 W i gennemsnit over 5 minutter). Morgendagens priser kommer ca. kl. 13.")}</h2>
+        <div class="chart-row">
         <div class="chart-wrap">${this._renderChart(d, sizeP)}</div>
         <div class="legend">
           ${this._legendItem("p:low", "l-low", "Billig")}${this._legendItem("p:mid", "l-mid", "Normal")}${this._legendItem("p:high", "l-high", "Dyr")}
@@ -1059,9 +1070,12 @@ class ElectricityOptimizerPanel extends HTMLElement {
           ${this._chargingSessions()
             .map((se) => this._legendItem(`p:sess:${se.name}`, "l-session", `Ladeperiode: ${se.name}`, se.color))
             .join("")}
+          ${this._batteryDischarge().length ? this._legendItem("p:dis", "l-car", "Afladning: Husbatteri", K.BATTERY_DISCHARGE_COLOR) : ""}
           ${this._legendItem("p:mean", "l-mean", "Dagens gennemsnit")}
         </div>
+        </div>
       </div>
+      ${this._renderEnergyCard(d, sizeE, fit)}
 
       <div class="grid">
         <div class="card">
@@ -1788,6 +1802,19 @@ class ElectricityOptimizerPanel extends HTMLElement {
       })
       .join("");
 
+    // measured discharge of the house battery today: its own band above the plan bands
+    const disY = padT + innerH - bandH * (series.length + 1);
+    const discharge = hidden.has("p:dis")
+      ? ""
+      : this._batteryDischarge()
+          .filter((sg) => sg.end > t0 && sg.start < tEnd)
+          .map((sg) => {
+            const x1 = xOf(sg.start), x2 = xOf(sg.end);
+            const label = `Husbatteri: afladet ${fmtNum(sg.kwh, 1)} kWh ${fmtTime(new Date(sg.start))} – ${fmtTime(new Date(sg.end))}`;
+            return `<rect class="ev-band" x="${x1.toFixed(1)}" y="${disY}" width="${Math.max(1, x2 - x1).toFixed(1)}" height="${bandH}" fill="${ElectricityOptimizerPanel.BATTERY_DISCHARGE_COLOR}"><title>${esc(label)}</title></rect>`;
+          })
+          .join("");
+
     // charging periods (car or battery): light blue box from start to expected end, with edge lines
     const pills = [];
     const sessions = allSessions
@@ -1844,6 +1871,7 @@ class ElectricityOptimizerPanel extends HTMLElement {
       ${bars}
       ${sessions}
       ${evPlan}
+      ${discharge}
       ${meanLine}
       ${ticks.join("")}
       ${nowMark}
@@ -1981,7 +2009,7 @@ class ElectricityOptimizerPanel extends HTMLElement {
     }
   }
 
-  /** The card above the price chart: sun, consumption, grid and battery today, on the price chart's time axis. */
+  /** The card below the price chart: sun, consumption, grid and battery today, on the price chart's time axis. */
   _renderEnergyCard(d, size, fit) {
     const K = ElectricityOptimizerPanel;
     const src = this._energySources();
@@ -1998,10 +2026,12 @@ class ElectricityOptimizerPanel extends HTMLElement {
     return `
       <div class="card energy-card">
         <h2><ha-icon icon="mdi:chart-line"></ha-icon>Energi i dag${I(
-          "Solcelleproduktion, forbrug, elnet og husbatteri i dag som gennemsnit pr. 5 minutter, fra sensorernes historik i Home Assistant. Elnet over nul = køb, under nul = salg. Batteri over nul = lader, under nul = aflader. Tidsaksen er den samme som i elprisgrafen nedenfor. Klik på en forklaring for at skjule eller vise kurven."
+          "Solcelleproduktion, forbrug, elnet og husbatteri i dag som gennemsnit pr. 5 minutter, fra sensorernes historik i Home Assistant. Elnet over nul = køb, under nul = salg. Batteri over nul = lader, under nul = aflader. Tidsaksen er den samme som i elprisgrafen ovenfor. Klik på en forklaring for at skjule eller vise kurven."
         )}</h2>
+        <div class="chart-row">
         ${chart}
         ${avail.length ? `<div class="legend">${legend}${src.house.length || !src.grid.length ? "" : '<span class="l-note">Forbrug er beregnet: sol + net − batteri</span>'}</div>` : ""}
+        </div>
       </div>`;
   }
 
@@ -2082,6 +2112,8 @@ class ElectricityOptimizerPanel extends HTMLElement {
 
   static EV_COLORS = ["#1e88e5", "#fb8c00", "#00acc1", "#f4511e", "#3949ab"];
   static BATTERY_COLOR = "#8e24aa";
+  static BATTERY_DISCHARGE_COLOR = "#0097a7"; // measured discharge in the price chart
+  static DISCHARGE_MIN_KW = 0.1; // 5-minute average below this is not counted as discharging
 
   /** Each enabled car's colour in the chart (plan bars, charging period and legend share it). */
   _carColors() {
@@ -2107,6 +2139,25 @@ class ElectricityOptimizerPanel extends HTMLElement {
       push(car.name || "Elbil", car.runtime && car.runtime.session, colors.get(car.id));
     }
     if (this._battery && this._batteryRuntime) push("Husbatteri", this._batteryRuntime.session, ElectricityOptimizerPanel.BATTERY_COLOR);
+    return out;
+  }
+
+  /** When the house battery discharged today (measured, from the energy history): merged 5-minute periods with their kWh. */
+  _batteryDischarge() {
+    const eh = this._energyHistory;
+    const bat = eh && eh.series && eh.series.battery;
+    if (!bat || !this._battery) return [];
+    const out = [];
+    bat.forEach((v, i) => {
+      if (v === null || v > -ElectricityOptimizerPanel.DISCHARGE_MIN_KW) return;
+      const start = eh.t0 + i * eh.step, end = Math.min(Date.now(), start + eh.step);
+      const kwh = (-v * (end - start)) / 3600000;
+      const last = out[out.length - 1];
+      if (last && last.end === start) {
+        last.end = end;
+        last.kwh += kwh;
+      } else out.push({ start, end, kwh });
+    });
     return out;
   }
 

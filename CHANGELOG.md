@@ -2,6 +2,12 @@
 
 Alle ændringer i Electricity Optimizer. Afsnittet for en version bruges som release notes på GitHub og vises i HACS, når du opdaterer.
 
+## 0.62.0
+
+- Elprisgrafen på forsiden viser nu, hvornår husbatteriet har afladet i dag: en turkis bjælke i bunden af søjlerne, på samme måde som ladeplanen. Det er den målte afladning fra batteriets effekt-sensor (mindst 100 W i gennemsnit over 5 minutter); hold musen over bjælken for tidsrum og kWh. Kan skjules med "Afladning: Husbatteri" i forklaringen.
+- Elprisgrafen står nu over "Energi i dag"-grafen på forsiden.
+- Forklaringerne til begge grafer på forsiden står nu som en liste til højre for grafen i stedet for under den. På smalle skærme står de fortsat under grafen.
+
 ## 0.61.1
 
 - Rettet: husbatteriets andel fra sol kunne blive alt for høj (og gennemsnitsprisen for lav). Inverterens net- og batterisensor opdateres ikke samtidig, så elnettet kunne i et par sekunder vise 0 W, mens batteriet allerede ladede fra nettet – den energi blev regnet som sol. Nu kan solandelen højst være det, solcellerne producerer i øjeblikket. Det gælder også elbiler. Det allerede gemte tal retter sig, når batteriet næste gang når 10 %, eller når du nulstiller prisen.
